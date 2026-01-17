@@ -7,7 +7,8 @@ CD_CAPACITY = 700 * 1024 * 1024 # 700MB in bytes
 
 options = {
   start: 1,
-  skip: nil
+  skip: nil,
+  cd_title: nil
 }
 
 OptionParser.new do |opts|
@@ -19,6 +20,10 @@ OptionParser.new do |opts|
 
   opts.on("--skip PATTERN", "Skip files containing PATTERN (case-insensitive), but preserve numbering") do |s|
     options[:skip] = s.downcase
+  end
+
+  opts.on("--cd-title TITLE", "Custom CD volume name (default: '[Podcast] YYYY-MM to YYYY-MM')") do |t|
+    options[:cd_title] = t
   end
 end.parse!
 
@@ -97,6 +102,15 @@ skip_msg = skipped > 0 ? " (#{skipped} skipped)" : ""
 puts "Selected #{selected_files.length} files#{skip_msg} (#{(total_size / 1024.0 / 1024.0).round(1)} MB)"
 puts
 
+# Generate CD title from podcast name and date range
+podcast_name = File.basename(directory)
+first_date = File.mtime(selected_files.first[0])
+last_date = File.mtime(selected_files.last[0])
+
+cd_title = options[:cd_title] || "#{podcast_name} #{first_date.strftime('%Y-%m')} to #{last_date.strftime('%Y-%m')}"
+puts "CD Title: #{cd_title}"
+puts
+
 # Create temp directory for staging
 staging_dir = Dir.mktmpdir("cd_burn_")
 
@@ -117,7 +131,7 @@ begin
   puts "Creating ISO..."
 
   iso_name = "podcast_cd_#{start_index + 1}.iso"
-  system("hdiutil", "makehybrid", "-iso", "-joliet", "-o", iso_name, staging_dir)
+  system("hdiutil", "makehybrid", "-iso", "-joliet", "-volname", cd_title, "-o", iso_name, staging_dir)
 
   unless File.exist?(iso_name)
     puts "Error: Failed to create ISO"
